@@ -1,0 +1,77 @@
+# dpt-surface
+
+`dpt-surface` returns surface depth from transducer `depth_mm` and optional signed `dpt_offset_mm`. The result is a checked integer. If the offset is absent, surface depth is refused. The crate does not invent zero. Transducer depth stays available when surface depth is refused.
+
+This crate does not parse NMEA. The caller lifts first, then passes the integers. A local lifter on `$SDDPT,1.50,*4D` emits `depth_mm` `1500` and no `dpt_offset_mm`. On `$SDDPT,1.50,0.5*66` it emits `dpt_offset_mm` `500`. This crate consumes those integers.
+
+This is an independent crate. It has no dependencies.
+
+## Install
+
+The library name is `dpt_surface`. The crate is independent.
+
+```rust
+use dpt_surface::{surface_depth, transducer_depth, SurfaceError};
+
+let depth_mm = 1500;
+let offset_mm = Some(500);
+let transducer = transducer_depth(depth_mm);
+match surface_depth(depth_mm, offset_mm) {
+    Ok(surface_mm) => println!("transducer {transducer} surface {surface_mm}"),
+    Err(SurfaceError::MissingOffset) => {
+        println!("transducer {transducer}; surface refused: missing offset")
+    }
+    Err(SurfaceError::Overflow) => {
+        println!("transducer {transducer}; surface refused: overflow")
+    }
+}
+```
+
+## Level 1 — add a present offset
+
+`surface_depth(depth_mm, offset_mm)` returns `Ok(depth_mm + offset_mm)` when the offset is `Some` and the checked add fits in `i64`. Depth `1500` and offset `500` return `2000`. A negative offset is signed: depth `8000` and offset `-1200` return `6800`. A present offset of `0` is a real zero and returns the transducer depth.
+
+`transducer_depth(depth_mm)` returns `depth_mm` unchanged. `depth_mm` is transducer depth.
+
+## Level 2 — missing offset and overflow
+
+| Call | Result |
+|---|---|
+| `surface_depth(1500, Some(500))` | `Ok(2000)` |
+| `surface_depth(8000, Some(-1200))` | `Ok(6800)` |
+| `surface_depth(1500, Some(0))` | `Ok(1500)` |
+| `surface_depth(1500, None)` | `Err(SurfaceError::MissingOffset)` |
+| `surface_depth(i64::MAX, Some(1))` | `Err(SurfaceError::Overflow)` |
+| `surface_depth(i64::MIN, Some(-1))` | `Err(SurfaceError::Overflow)` |
+
+`MissingOffset` and `Overflow` are separate errors. A missing offset is not overflow, and overflow is not a missing offset. On either refusal, `transducer_depth` still returns the original `depth_mm`.
+
+Do not replace `None` with `Some(0)`. A missing offset is not zero.
+
+## Level 3 — lift first, then add
+
+1. Lift the DPT sentence with the caller's lifter.
+2. Keep `depth_mm` as transducer depth.
+3. Pass `Some(dpt_offset_mm)` only when that fact was emitted.
+4. Pass `None` when the offset fact is absent.
+5. Use surface depth only on `Ok`. Keep transducer depth on `Err`.
+
+This crate does not call a lifter. Surface-depth arithmetic stays outside the lifter.
+
+## Level 4 — what a successful surface depth does not prove
+
+`Ok(surface_mm)` shows that an offset integer was present and that the checked add fit in `i64`. It does not show that the sounder is correct, that `depth_mm` was already surface depth, that a missing offset was zero, or that a published lifter emitted `dpt_offset_mm`. A local working-tree lift of the two sentences above is not the published crate contract.
+
+The tests refuse a missing offset, add a negative offset, refuse overflow, keep a present zero distinct from a missing offset, and keep transducer depth when surface depth is refused.
+
+## For agents
+
+1. Call `surface_depth` with the lifted integers. Do not parse NMEA in this crate.
+2. On `MissingOffset`, keep `depth_mm` as transducer depth. Do not invent zero.
+3. On `Overflow`, keep `depth_mm`. Do not wrap the sum.
+4. Do not treat `depth_mm` as surface depth.
+5. Read [docs/guide.md](docs/guide.md) for the add and [docs/agents.md](docs/agents.md) for the call contract.
+
+## License
+
+MIT OR Apache-2.0.
