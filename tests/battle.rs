@@ -35,10 +35,7 @@ fn present_zero_offset_is_surface_equal_to_transducer() {
 
 #[test]
 fn missing_offset_is_not_treated_as_zero() {
-    assert_eq!(
-        surface_depth(1500, None),
-        Err(SurfaceError::MissingOffset)
-    );
+    assert_eq!(surface_depth(1500, None), Err(SurfaceError::MissingOffset));
     assert_eq!(surface_depth(1500, Some(0)), Ok(1500));
 }
 
@@ -62,10 +59,7 @@ fn underflow_is_an_overflow_refusal() {
 
 #[test]
 fn overflow_and_missing_offset_are_separate_errors() {
-    assert_eq!(
-        surface_depth(1500, None),
-        Err(SurfaceError::MissingOffset)
-    );
+    assert_eq!(surface_depth(1500, None), Err(SurfaceError::MissingOffset));
     assert_eq!(
         surface_depth(i64::MAX, Some(1)),
         Err(SurfaceError::Overflow)

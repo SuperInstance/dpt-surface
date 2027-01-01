@@ -68,10 +68,7 @@ mod tests {
 
     #[test]
     fn missing_offset_is_refused() {
-        assert_eq!(
-            surface_depth(1500, None),
-            Err(SurfaceError::MissingOffset)
-        );
+        assert_eq!(surface_depth(1500, None), Err(SurfaceError::MissingOffset));
     }
 
     #[test]
@@ -134,7 +131,10 @@ mod tests {
     #[test]
     fn missing_offset_and_overflow_are_distinct() {
         assert_ne!(SurfaceError::MissingOffset, SurfaceError::Overflow);
-        assert_eq!(SurfaceError::MissingOffset.to_string(), "missing dpt offset");
+        assert_eq!(
+            SurfaceError::MissingOffset.to_string(),
+            "missing dpt offset"
+        );
         assert_eq!(SurfaceError::Overflow.to_string(), "surface depth overflow");
     }
 }
