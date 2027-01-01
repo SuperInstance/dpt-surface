@@ -49,6 +49,6 @@ A successful add does not prove that `depth_mm` was already surface depth.
 
 A successful add does not prove that a missing offset was zero. A missing offset is a refusal.
 
-A local lift that emits `dpt_offset_mm` does not prove that published `nmea-lift` 0.1.2 emits `dpt_offset_mm`.
+Published `nmea-lift` 0.1.3 emits `dpt_offset_mm` when the offset field is present. A lift from a different build that emits `dpt_offset_mm` does not prove that the published integer was produced.
 
 This crate does not prove that surface-depth arithmetic belongs inside the lifter. The caller lifts first. This crate consumes the integers.

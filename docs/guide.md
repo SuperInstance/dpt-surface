@@ -6,7 +6,7 @@ A DPT sentence reports transducer depth. Surface depth is transducer depth plus 
 
 `dpt-surface` is the caller add. It takes integers. It does not parse NMEA. The caller lifts first.
 
-A local lifter on `$SDDPT,1.50,*4D` emits `depth_mm` `1500` and no `dpt_offset_mm`. On `$SDDPT,1.50,0.5*66` it emits `depth_mm` `1500` and `dpt_offset_mm` `500`. This crate consumes those integers. A published lifter contract that lacks `dpt_offset_mm` is a different contract. Do not treat the local lift as the published one.
+Published `nmea-lift` 0.1.3 on `$SDDPT,1.50,*4D` emits `depth_mm` `1500` and no `dpt_offset_mm`. On `$SDDPT,1.50,0.5*66` it emits `depth_mm` `1500` and `dpt_offset_mm` `500`. This crate consumes those integers. Published `nmea-lift` 0.1.3 emits `dpt_offset_mm` when the DPT offset field is present. An empty offset still emits no offset fact. The caller still lifts first and passes the integers.
 
 ## The two calls
 
@@ -43,7 +43,7 @@ Keep `depth_mm` after an overflow refusal.
 
 ## Worked missing offset
 
-Local lift of `$SDDPT,1.50,*4D` yields `depth_mm = 1500` and no offset fact.
+Published `nmea-lift` 0.1.3 lift of `$SDDPT,1.50,*4D` yields `depth_mm = 1500` and no offset fact.
 
 ```rust
 use dpt_surface::{surface_depth, transducer_depth, SurfaceError};
@@ -59,7 +59,7 @@ A later query or display that needs surface depth must wait for an offset fact. 
 
 ## Worked present offset
 
-Local lift of `$SDDPT,1.50,0.5*66` yields `depth_mm = 1500` and `dpt_offset_mm = 500`.
+Published `nmea-lift` 0.1.3 lift of `$SDDPT,1.50,0.5*66` yields `depth_mm = 1500` and `dpt_offset_mm = 500`.
 
 ```rust
 use dpt_surface::surface_depth;
