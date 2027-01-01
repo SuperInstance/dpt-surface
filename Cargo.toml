@@ -1,6 +1,6 @@
 [package]
 name = "dpt-surface"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.77"
 license = "MIT OR Apache-2.0"
@@ -8,6 +8,7 @@ description = "Checked surface depth from transducer depth and an optional DPT o
 readme = "README.md"
 repository = "https://github.com/SuperInstance/dpt-surface"
 homepage = "https://github.com/SuperInstance/dpt-surface"
+documentation = "https://docs.rs/dpt-surface"
 keywords = ['depth', 'nmea', 'millimeters']
 categories = ['science']
 
