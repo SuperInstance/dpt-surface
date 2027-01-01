@@ -1,12 +1,18 @@
 # dpt-surface
 
+[Source](https://github.com/SuperInstance/dpt-surface) · [API docs](https://docs.rs/dpt-surface) · [crates.io](https://crates.io/crates/dpt-surface)
+
 `dpt-surface` returns surface depth from transducer `depth_mm` and optional signed `dpt_offset_mm`. The result is a checked integer. If the offset is absent, surface depth is refused. The crate does not invent zero. Transducer depth stays available when surface depth is refused.
 
-This crate does not parse NMEA. The caller lifts first, then passes the integers. A local lifter on `$SDDPT,1.50,*4D` emits `depth_mm` `1500` and no `dpt_offset_mm`. On `$SDDPT,1.50,0.5*66` it emits `dpt_offset_mm` `500`. This crate consumes those integers.
+This crate does not parse NMEA. The caller lifts first, then passes the integers. Published `nmea-lift` 0.1.3 on `$SDDPT,1.50,*4D` emits `depth_mm` `1500` and no `dpt_offset_mm`. On `$SDDPT,1.50,0.5*66` it emits `dpt_offset_mm` `500`. This crate consumes those integers.
 
 This is an independent crate. It has no dependencies.
 
 ## Install
+
+```sh
+cargo add dpt-surface
+```
 
 The library name is `dpt_surface`. The crate is independent.
 
@@ -60,7 +66,7 @@ This crate does not call a lifter. Surface-depth arithmetic stays outside the li
 
 ## Level 4 — what a successful surface depth does not prove
 
-`Ok(surface_mm)` shows that an offset integer was present and that the checked add fit in `i64`. It does not show that the sounder is correct, that `depth_mm` was already surface depth, that a missing offset was zero, or that a published lifter emitted `dpt_offset_mm`. A local working-tree lift of the two sentences above is not the published crate contract.
+`Ok(surface_mm)` shows that an offset integer was present and that the checked add fit in `i64`. It does not show that the sounder is correct, that `depth_mm` was already surface depth, or that a missing offset was zero. Published `nmea-lift` 0.1.3 emits `dpt_offset_mm` when the DPT offset field is present. An empty offset still emits no `dpt_offset_mm` fact.
 
 The tests refuse a missing offset, add a negative offset, refuse overflow, keep a present zero distinct from a missing offset, and keep transducer depth when surface depth is refused.
 
@@ -71,6 +77,12 @@ The tests refuse a missing offset, add a negative offset, refuse overflow, keep 
 3. On `Overflow`, keep `depth_mm`. Do not wrap the sum.
 4. Do not treat `depth_mm` as surface depth.
 5. Read [docs/guide.md](docs/guide.md) for the add and [docs/agents.md](docs/agents.md) for the call contract.
+
+## Related crates
+
+- [`nmea-lift`](https://crates.io/crates/nmea-lift): lifts `depth_mm` and `dpt_offset_mm` from DPT
+- [`nmea-quantity`](https://crates.io/crates/nmea-quantity): gives a lifted integer its scale and unit
+- [`hdg-true`](https://crates.io/crates/hdg-true): the same kind of checked sum, for heading
 
 ## License
 
