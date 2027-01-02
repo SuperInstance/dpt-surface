@@ -3,9 +3,12 @@
 ## Call
 
 - `surface_depth(depth_mm: i64, offset_mm: Option<i64>) -> Result<i64, SurfaceError>`
+- `keel_clearance(depth_mm: i64, offset_mm: Option<i64>) -> Result<i64, SurfaceError>`
 - `transducer_depth(depth_mm: i64) -> i64`
 - `SurfaceError::MissingOffset`
 - `SurfaceError::Overflow`
+- `SurfaceError::KeelOffset`
+- `SurfaceError::WaterlineOffset`
 
 The caller lifts first. Pass the lifted integers. Do not parse NMEA here. Do not call a lifter from this crate.
 
@@ -13,7 +16,7 @@ The caller lifts first. Pass the lifted integers. Do not parse NMEA here. Do not
 
 ## Success
 
-`Ok(surface_mm)` is the checked sum `depth_mm + offset_mm`. Both integers were present, and the sum fit in `i64`.
+`Ok(surface_mm)` is the checked sum `depth_mm + offset_mm`. Both integers were present, the offset was zero or positive, and the sum fit in `i64`. `keel_clearance` is the same sum for a zero or negative offset.
 
 `transducer_depth(depth_mm)` returns `depth_mm`. Call it on success and on refusal.
 
@@ -23,16 +26,18 @@ The caller lifts first. Pass the lifted integers. Do not parse NMEA here. Do not
 |---|---|
 | `SurfaceError::MissingOffset` | `offset_mm` was `None`. Surface depth is refused. Zero is not invented. |
 | `SurfaceError::Overflow` | `depth_mm + offset_mm` does not fit in `i64`. Surface depth is refused. The sum is not wrapped. |
+| `SurfaceError::KeelOffset` | The offset is negative, so it is measured to the keel. Call `keel_clearance`. |
+| `SurfaceError::WaterlineOffset` | The offset is positive, so it is measured to the waterline. Call `surface_depth`. |
 
-On either error, return no surface depth. Keep `depth_mm` through `transducer_depth`. Do not retry a missing offset as `Some(0)`.
+On any error, return no surface depth. Keep `depth_mm` through `transducer_depth`. Do not retry a missing offset as `Some(0)`.
 
 ## Invariants
 
 - `depth_mm` is transducer depth. It is not surface depth.
 - A missing offset is not zero.
 - A present offset of `0` is a real zero. `surface_depth(depth_mm, Some(0))` returns `Ok(depth_mm)`.
-- A negative offset is signed millimetres. The add stays checked.
-- Overflow and missing offset are separate errors.
+- A negative offset is measured to the keel. It never gives a surface depth. The add stays checked.
+- Every refusal has its own error.
 - Transducer depth stays available when surface depth is refused.
 - Integers stay integers. Do not round-trip them through floating point before a later equality check.
 - This arithmetic does not belong inside the lifter.
