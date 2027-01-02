@@ -1,29 +1,43 @@
-//! Checked surface depth from transducer `depth_mm` and optional `dpt_offset_mm`.
+//! Checked surface depth or keel clearance from transducer `depth_mm` and
+//! optional `dpt_offset_mm`.
+//!
+//! In NMEA 0183 the sign of the DPT offset says what it is measured to. A
+//! positive offset reaches the waterline, so the sum is surface depth. A
+//! negative offset reaches the keel, so the sum is water under the keel.
 //!
 //! The caller lifts first. This crate consumes integers. It does not parse NMEA.
 //! A missing offset is a refusal. Overflow is a separate refusal.
 //! Transducer depth stays available when surface depth is refused.
 //!
 //! ```
-//! use dpt_surface::{surface_depth, transducer_depth, SurfaceError};
+//! use dpt_surface::{keel_clearance, surface_depth, transducer_depth, SurfaceError};
 //!
 //! let depth_mm = 1500;
 //! assert_eq!(transducer_depth(depth_mm), 1500);
 //! assert_eq!(surface_depth(depth_mm, Some(500)), Ok(2000));
 //! assert_eq!(surface_depth(depth_mm, None), Err(SurfaceError::MissingOffset));
+//!
+//! assert_eq!(surface_depth(8000, Some(-1200)), Err(SurfaceError::KeelOffset));
+//! assert_eq!(keel_clearance(8000, Some(-1200)), Ok(6800));
 //! ```
 
 #![forbid(unsafe_code)]
 
 use std::fmt;
 
-/// Why surface depth was refused.
+/// Why surface depth or keel clearance was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SurfaceError {
     /// The offset was absent. The crate does not invent zero.
     MissingOffset,
     /// `depth_mm + offset_mm` does not fit in `i64`.
     Overflow,
+    /// Surface depth was asked for, but the offset is negative: it is measured
+    /// to the keel. Use [`keel_clearance`].
+    KeelOffset,
+    /// Keel clearance was asked for, but the offset is positive: it is measured
+    /// to the waterline. Use [`surface_depth`].
+    WaterlineOffset,
 }
 
 impl fmt::Display for SurfaceError {
@@ -31,6 +45,10 @@ impl fmt::Display for SurfaceError {
         match self {
             SurfaceError::MissingOffset => write!(f, "missing dpt offset"),
             SurfaceError::Overflow => write!(f, "surface depth overflow"),
+            SurfaceError::KeelOffset => write!(f, "dpt offset is measured to the keel"),
+            SurfaceError::WaterlineOffset => {
+                write!(f, "dpt offset is measured to the waterline")
+            }
         }
     }
 }
@@ -47,16 +65,42 @@ pub fn transducer_depth(depth_mm: i64) -> i64 {
 
 /// Return surface depth as a checked integer.
 ///
-/// Surface depth is `depth_mm + offset_mm` when the offset is present.
+/// Surface depth is `depth_mm + offset_mm` when the offset is zero or positive.
+/// A negative offset is [`SurfaceError::KeelOffset`]: it is measured to the
+/// keel, so the sum would not be a surface depth.
+///
 /// `None` is [`SurfaceError::MissingOffset`]. The crate does not treat a
 /// missing offset as zero. A present offset of `0` is a real zero and
 /// returns `depth_mm`.
 ///
-/// The add is checked. Overflow and underflow are [`SurfaceError::Overflow`].
+/// The add is checked. Overflow is [`SurfaceError::Overflow`].
 pub fn surface_depth(depth_mm: i64, offset_mm: Option<i64>) -> Result<i64, SurfaceError> {
     let Some(offset_mm) = offset_mm else {
         return Err(SurfaceError::MissingOffset);
     };
+    if offset_mm < 0 {
+        return Err(SurfaceError::KeelOffset);
+    }
+    depth_mm
+        .checked_add(offset_mm)
+        .ok_or(SurfaceError::Overflow)
+}
+
+/// Return the water under the keel as a checked integer.
+///
+/// Keel clearance is `depth_mm + offset_mm` when the offset is zero or
+/// negative. A positive offset is [`SurfaceError::WaterlineOffset`]. `None` is
+/// [`SurfaceError::MissingOffset`]. An offset of `0` puts the transducer at the
+/// keel, or says nothing about where it is: the sentence cannot tell you which.
+///
+/// The result can be negative when the keel is below the reported bottom.
+pub fn keel_clearance(depth_mm: i64, offset_mm: Option<i64>) -> Result<i64, SurfaceError> {
+    let Some(offset_mm) = offset_mm else {
+        return Err(SurfaceError::MissingOffset);
+    };
+    if offset_mm > 0 {
+        return Err(SurfaceError::WaterlineOffset);
+    }
     depth_mm
         .checked_add(offset_mm)
         .ok_or(SurfaceError::Overflow)
@@ -87,8 +131,13 @@ mod tests {
     }
 
     #[test]
-    fn negative_offset_subtracts() {
-        assert_eq!(surface_depth(8000, Some(-1200)), Ok(6800));
+    fn negative_offset_is_measured_to_the_keel() {
+        assert_eq!(
+            surface_depth(8000, Some(-1200)),
+            Err(SurfaceError::KeelOffset)
+        );
+        assert_eq!(keel_clearance(8000, Some(-1200)), Ok(6800));
+        assert_eq!(keel_clearance(1000, Some(-1200)), Ok(-200));
     }
 
     #[test]
@@ -108,7 +157,7 @@ mod tests {
     #[test]
     fn underflow_is_refused() {
         assert_eq!(
-            surface_depth(i64::MIN, Some(-1)),
+            keel_clearance(i64::MIN, Some(-1)),
             Err(SurfaceError::Overflow)
         );
     }

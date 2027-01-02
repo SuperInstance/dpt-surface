@@ -2,13 +2,13 @@
 
 ## Why surface depth is a separate job
 
-A DPT sentence reports transducer depth. Surface depth is transducer depth plus the DPT offset. A lifter that keeps those two millimetre facts separate leaves the sum to the caller. Nearby parsers either drop the offset or store `0.0` when the offset field is empty.
+A DPT sentence reports transducer depth. Surface depth is transducer depth plus a DPT offset measured to the waterline, which is a positive number. A negative offset is measured to the keel, and the sum is then water under the keel. A lifter that keeps those two millimetre facts separate leaves the sum to the caller. Nearby parsers either drop the offset or store `0.0` when the offset field is empty.
 
 `dpt-surface` is the caller add. It takes integers. It does not parse NMEA. The caller lifts first.
 
 Published `nmea-lift` 0.1.3 on `$SDDPT,1.50,*4D` emits `depth_mm` `1500` and no `dpt_offset_mm`. On `$SDDPT,1.50,0.5*66` it emits `depth_mm` `1500` and `dpt_offset_mm` `500`. This crate consumes those integers. Published `nmea-lift` 0.1.3 emits `dpt_offset_mm` when the DPT offset field is present. An empty offset still emits no offset fact. The caller still lifts first and passes the integers.
 
-## The two calls
+## The three calls
 
 `transducer_depth(depth_mm)` returns `depth_mm`. That value stays available when surface depth is refused.
 
@@ -17,6 +17,8 @@ Published `nmea-lift` 0.1.3 on `$SDDPT,1.50,*4D` emits `depth_mm` `1500` and no 
 ```text
 surface_mm = depth_mm + dpt_offset_mm
 ```
+
+That holds for a zero or positive offset. `keel_clearance(depth_mm, offset_mm)` is the same sum for a zero or negative one. Each refuses the other sign.
 
 The add is `i64::checked_add`. A result outside `i64` is a refusal.
 
@@ -31,13 +33,13 @@ A present offset of `0` is different. `Some(0)` is a real zero. Surface depth th
 | `None` | offset fact absent | refused: missing offset |
 | `Some(0)` | offset fact present and zero | `Ok(depth_mm)` |
 | `Some(500)` | offset fact present | `Ok(depth_mm + 500)` |
-| `Some(-1200)` | signed offset present | `Ok(depth_mm - 1200)` |
+| `Some(-1200)` | measured to the keel | refused: `KeelOffset`; `keel_clearance` gives `Ok(depth_mm - 1200)` |
 
 Keep `depth_mm` after a missing-offset refusal. The transducer reading is still a transducer reading.
 
 ## Overflow
 
-`i64::MAX + 1` does not fit. `i64::MIN + -1` does not fit. Both return `Err(SurfaceError::Overflow)`. The crate does not wrap. Overflow is not a missing offset.
+`i64::MAX + 1` does not fit. `i64::MIN + -1` does not fit in `keel_clearance`. Both return `Err(SurfaceError::Overflow)`. The crate does not wrap. Overflow is not a missing offset.
 
 Keep `depth_mm` after an overflow refusal.
 
